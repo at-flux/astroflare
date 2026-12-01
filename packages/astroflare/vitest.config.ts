@@ -1,6 +1,8 @@
-import { defineConfig } from "vitest/config";
+import { getViteConfig } from "astro/config";
 
-export default defineConfig({
+// Astro's own Vite setup, so a test can import a `.astro` component and render
+// it with the container API.
+export default getViteConfig({
   test: {
     environment: "jsdom",
     globals: true,

@@ -52,6 +52,11 @@
  *   <img src={hero} alt="…" />
  * </Suspense>
  *
+ * @example Below the fold: nothing downloads until it is near the viewport
+ * <Suspense when="visible" aspectRatio="1">
+ *   <Picture src={photo} alt="…" loading="lazy" />
+ * </Suspense>
+ *
  * @example Reveal a block when it scrolls into view
  * <Suspense when="visible" minHeight="12rem" skeleton>
  *   <article>…</article>
@@ -69,6 +74,7 @@
  * </script>
  */
 import LoadingSpinner from './LoadingSpinner.astro';
+import { noscriptCopy, parkMedia } from '../runtime/deferred-media';
 
 interface Props {
   /**
@@ -77,6 +83,18 @@ interface Props {
    * - `visible` — when the element first comes within `rootMargin` of the viewport.
    * - `dialog-open` — when the nearest ancestor `<dialog>` opens. Re-opening a
    *   dialog whose content failed retries it. With no dialog ancestor, `eager`.
+   *
+   * Behind `visible` or `dialog-open` the media inside does not download before
+   * the gate opens: images, `<source>`s, video, audio and iframes are served
+   * with `src`/`srcset`/`poster` parked in `data-af-*` attributes and restored
+   * then. The elements, `alt`, sizes and text all stay in the HTML for search
+   * engines and screen readers, and `<noscript>` keeps the original. Use it for
+   * anything below the fold that would otherwise compete with the page's
+   * largest paint. Scripts run as usual (Astro writes a component's script once
+   * per page, so it cannot be held for one use); one that should wait listens
+   * for `af-suspense:open`, fired on the host when the gate opens. With
+   * `dialog-open` and no dialog ancestor, the media loads once the runtime
+   * starts rather than from the HTML.
    */
   when?: 'eager' | 'visible' | 'dialog-open';
   /**
@@ -152,6 +170,15 @@ const framed = frame ?? Boolean(aspectRatio || rounded);
 const announce = loadingLabel ?? (src ? 'Loading…' : undefined);
 const hasError = Astro.slots.has('error');
 
+// Behind a gate, the content costs nothing until the gate opens: its images,
+// video and iframes are rendered with their download attributes parked
+// (`src` → `data-af-src`, …) and restored by the runtime. Every element and its
+// `alt`, size and `sizes` stay in the markup; `<noscript>` keeps the original.
+const deferred = when !== 'eager' && !src;
+const content = deferred ? await Astro.slots.render('default') : undefined;
+const parked = content === undefined ? undefined : parkMedia(content);
+const holdsMedia = parked !== undefined && parked !== content;
+
 const style = [
   aspectRatio ? `aspect-ratio:${aspectRatio}` : '',
   resolvedMinHeight ? `--af-s-min:${resolvedMinHeight}` : '',
@@ -182,6 +209,7 @@ const style = [
   data-grace={String(graceDelay)}
   data-timeout={String(timeout)}
   data-label={announce}
+  data-af-parked={holdsMedia ? '' : undefined}
 >
   <div class='af-suspense__placeholder' data-af-ui aria-hidden='true'>
     <slot name='placeholder'>
@@ -205,9 +233,10 @@ const style = [
 
   {src && <div class='af-suspense__remote' data-af-remote />}
 
-  <slot />
+  {parked === undefined ? <slot /> : <Fragment set:html={parked} />}
 
   <noscript data-af-ui>
+    {holdsMedia && <Fragment set:html={noscriptCopy(content)} />}
     <style is:inline>
       af-suspense.af-suspense > .af-suspense__placeholder,
       af-suspense.af-suspense > .af-suspense__status {
@@ -220,6 +249,15 @@ const style = [
         opacity: 1 !important;
       }
     </style>
+    {
+      holdsMedia && (
+        <style is:inline>
+          af-suspense.af-suspense[data-af-parked] > :not([data-af-ui]) {
+            display: none !important;
+          }
+        </style>
+      )
+    }
     {src && <a href={src}>Open this content on its own page</a>}
   </noscript>
 </af-suspense>
