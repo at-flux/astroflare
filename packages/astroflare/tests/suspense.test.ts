@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AfSuspenseElement,
   SUSPENSE_FAIL_EVENT,
+  SUSPENSE_OPEN_EVENT,
   SUSPENSE_RESOLVE_EVENT,
   SUSPENSE_TAG,
   defineSuspense,
@@ -205,6 +206,25 @@ describe("af-suspense: gates", () => {
     await vi.runAllTimersAsync();
     expect(host.querySelector("[data-af-remote]")!.innerHTML).toBe("<p>hi</p>");
     expect(host.classList.contains("is-ready")).toBe(true);
+  });
+
+  it("downloads nothing behind a visible gate until it opens", () => {
+    const host = mount(
+      { "data-when": "visible", "data-af-parked": "" },
+      '<img data-content data-af-src="/a.webp" alt="A" loading="lazy">',
+    );
+    const opened = vi.fn();
+    host.addEventListener(SUSPENSE_OPEN_EVENT, opened);
+    const image = content(host) as HTMLImageElement;
+    expect(image.hasAttribute("src")).toBe(false);
+    expect(image.alt).toBe("A");
+
+    FakeIntersectionObserver.instances[0].trigger();
+    expect(image.getAttribute("src")).toBe("/a.webp");
+    expect(host.hasAttribute("data-af-parked")).toBe(false);
+    expect(opened).toHaveBeenCalledTimes(1);
+    // Restored behind an open gate, so the lazy image is promoted at once.
+    expect(image.getAttribute("loading")).toBe("eager");
   });
 
   it("uses the configured rootMargin for the visible gate", () => {

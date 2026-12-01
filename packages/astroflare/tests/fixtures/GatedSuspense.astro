@@ -1,0 +1,22 @@
+---
+import Suspense from '../../src/components/Suspense.astro';
+
+interface Props {
+  when: 'eager' | 'visible' | 'dialog-open';
+  nested?: boolean;
+  script?: boolean;
+}
+const { when, nested = false, script = false } = Astro.props;
+---
+
+<Suspense when={when}>
+  <img src='/outer.jpg' alt='Outer photo' width='4' height='3' loading='lazy' />
+  {
+    nested && (
+      <Suspense when='visible'>
+        <img src='/inner.jpg' alt='Inner photo' width='4' height='3' />
+      </Suspense>
+    )
+  }
+  {script && <script is:inline>window.fixtureRan = true</script>}
+</Suspense>

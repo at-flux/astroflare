@@ -32,6 +32,8 @@
  * - `.af-suspense__status` is the polite live region
  */
 
+import { IFRAME_WAITING, restoreMedia } from "./deferred-media";
+
 /** Tag name the element registers as. */
 export const SUSPENSE_TAG = "af-suspense";
 
@@ -43,6 +45,12 @@ export const SUSPENSE_FAIL_EVENT = "af-suspense:fail";
 export const SUSPENSE_READY_EVENT = "af-suspense:ready";
 /** Fired (bubbling) instead of `ready` when the suspense failed. */
 export const SUSPENSE_ERROR_EVENT = "af-suspense:error";
+/**
+ * Fired (bubbling) when the gate opens, once parked media has been restored.
+ * A component whose own script is only needed once it is near can import it
+ * here rather than on page load.
+ */
+export const SUSPENSE_OPEN_EVENT = "af-suspense:open";
 
 const MEDIA_SELECTOR = "img, video, iframe";
 const UI_SELECTOR = "[data-af-ui]";
@@ -66,13 +74,17 @@ const toNumber = (raw: string | undefined, fallback: number) => {
  *
  * An `<iframe>` exposes nothing to test, so fall back to the document: if the
  * page has finished loading, any iframe present in the original markup has
- * already fired `load` and waiting on it would hang forever.
+ * already fired `load` and waiting on it would hang forever. One restored from
+ * a gate (see deferred-media.ts) is marked until its own `load`.
  */
 export const isMediaSettled = (node: Element): boolean => {
   if (node instanceof HTMLImageElement) return node.complete;
   if (node instanceof HTMLVideoElement) return node.readyState >= 2;
   if (node instanceof HTMLIFrameElement) {
-    return node.ownerDocument.readyState === "complete";
+    return (
+      !node.hasAttribute(IFRAME_WAITING) &&
+      node.ownerDocument.readyState === "complete"
+    );
   }
   return false;
 };
@@ -223,6 +235,13 @@ export class AfSuspenseElement extends HTMLElement {
 
     const timeout = toNumber(this.dataset.timeout, DEFAULTS.timeout);
     if (timeout > 0) this.defer(() => this.fail(), timeout);
+
+    // Downloads held back by the server start now (see deferred-media.ts).
+    if (this.hasAttribute("data-af-parked")) {
+      restoreMedia(this);
+      this.removeAttribute("data-af-parked");
+    }
+    this.dispatchEvent(new CustomEvent(SUSPENSE_OPEN_EVENT, { bubbles: true }));
 
     if (this.dataset.src) {
       void this.loadRemote();

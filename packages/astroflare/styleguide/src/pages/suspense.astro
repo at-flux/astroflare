@@ -111,13 +111,18 @@ const sections = [
     <p class="sg-muted">
       The gate stays shut until the box comes within <code>rootMargin</code> of the viewport —
       set to 0px here, so it opens only when the frame is genuinely on screen. Scroll past the
-      spacer to trigger it. The image is <code>loading="lazy"</code>, so the browser holds the
-      request back too, and Suspense promotes it to eager as the gate opens (which is what rescues
-      lazy images inside streamed islands, where the native lazy state never arms).
+      spacer to trigger it. Nothing inside downloads before then: the server renders the image
+      with its <code>src</code> and <code>srcset</code> parked in <code>data-af-*</code>
+      attributes, keeping <code>alt</code>, size and <code>sizes</code> in the markup, and the
+      runtime restores them as the gate opens. Native <code>loading="lazy"</code> alone would
+      start the request 1250px or more away. A lazy image is then promoted to eager, which also
+      rescues lazy images inside streamed islands, where the native lazy state never arms.
     </p>
     <button class="sg-btn" type="button" data-replay="#visible">Replay</button>
     <div class="sg-spacer">
-      <p class="sg-muted">↓ keep scrolling — the image below has not been requested yet</p>
+      <p class="sg-muted">
+        ↓ keep scrolling — the image below has not been requested yet (check the network panel)
+      </p>
     </div>
     <Suspense when="visible" rootMargin="0px" aspectRatio="16/9" skeleton class="sg-round">
       <img

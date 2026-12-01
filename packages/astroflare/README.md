@@ -177,9 +177,27 @@ before it paints, so anything already cached swaps in without a flash, and stays
 Slotted content is faded rather than removed, so it is still there without
 JavaScript.
 
+Behind `when="visible"` or `when="dialog-open"`, the media inside does not
+download until the gate opens: images, `<source>`s, video, audio and iframes
+render with `src`, `srcset` and `poster` parked in `data-af-*` attributes, which the
+runtime restores. Every element keeps its `alt`, size and `sizes`, so search
+engines and screen readers still see what is there, and a `<noscript>` copy
+holds the original. Wrap anything below the fold this way to keep it from
+competing with the page's largest paint. `af-suspense:open` fires on the host
+when the gate opens (it bubbles; check `event.target` when hosts nest), for a
+script that should start only then. Scripts themselves are not held: Astro
+writes a component's script once per page, at its first use, so holding it
+would hold every other use too. CSS backgrounds, SVG `<image>`, `<object>` and
+`<embed>` load as usual, and a nested gated Suspense keeps its own gate. `src`
+mode is unaffected: the fetched fragment is the content.
+
 ```astro
 <Suspense aspectRatio="16/9" rounded="rounded-2xl">
   <Image src={hero} alt="…" />
+</Suspense>
+
+<Suspense when="visible" aspectRatio="1">
+  <Picture src={photo} alt="…" loading="lazy" />
 </Suspense>
 
 <Suspense src="/fragments/policy/" when="dialog-open" minHeight="12rem">
