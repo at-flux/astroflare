@@ -121,6 +121,11 @@ describe("restoreMedia", () => {
     );
   });
 
+  it("restores media in other components' UI inside the gate", () => {
+    document.body.innerHTML = `<af-suspense><div class="live"><div data-af-ui><img data-af-src="/fb.jpg" alt=""></div></div></af-suspense>`;
+    expect(restoreMedia(document.querySelector("af-suspense")!)).toBe(1);
+  });
+
   it("leaves a host's own chrome to the host around it", () => {
     document.body.innerHTML = `<af-suspense><span data-af-ui><img data-af-src="/ui.png" alt=""></span></af-suspense>`;
     expect(restoreMedia(document.querySelector("af-suspense")!)).toBe(0);

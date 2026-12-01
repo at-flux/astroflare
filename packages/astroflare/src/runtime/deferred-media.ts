@@ -96,12 +96,13 @@ export const IFRAME_WAITING = "data-af-waiting";
 /**
  * The suspense whose gate holds `node`. A host never parks its own placeholder
  * or error UI, so media there was parked by the host around it: that one owns
- * it, and shows it while the inner gate waits.
+ * it, and shows it while the inner gate waits. A host's chrome is always its
+ * direct child; other `[data-af-ui]` (a LiveRegion's fallback) is content.
  */
 const ownerOf = (node: Element): Element | null => {
   let host = node.closest("af-suspense");
   let ui = node.closest("[data-af-ui]");
-  while (host && ui && ui.closest("af-suspense") === host) {
+  while (host && ui && ui.parentElement === host) {
     const above = host.parentElement;
     ui = above?.closest("[data-af-ui]") ?? null;
     host = above?.closest("af-suspense") ?? null;
