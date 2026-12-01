@@ -1,3 +1,10 @@
+## @at-flux/astroflare [2.0.4](https://github.com/at-flux/astroflare/compare/@at-flux/astroflare@2.0.3...@at-flux/astroflare@2.0.4) (2026-12-01)
+
+
+### Features
+
+* **suspense:** hold media downloads behind a visible or dialog gate until it opens ([#8](https://github.com/at-flux/astroflare/issues/8)) ([aa5fb6d](https://github.com/at-flux/astroflare/commit/aa5fb6d818532602eb662c997e12e09c7edff5c5))
+
 ## @at-flux/astroflare [2.0.3](https://github.com/at-flux/astroflare/compare/@at-flux/astroflare@2.0.2...@at-flux/astroflare@2.0.3) (2026-11-25)
 
 
