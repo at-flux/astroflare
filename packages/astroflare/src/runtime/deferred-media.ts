@@ -46,8 +46,8 @@ const ATTRS = `((?:[^>"']|"[^"]*"|'[^']*')*)`;
 const TOKEN = new RegExp(
   [
     "<!--[\\s\\S]*?-->",
-    `<(script|style|textarea|title|template|noscript|xmp)\\b${ATTRS}>[\\s\\S]*?</\\1\\s*>`,
-    `<(img|source|video|audio|iframe|track)\\b${ATTRS}>`,
+    `<(script|style|textarea|title|template|noscript|xmp)(?=[\\s/>])${ATTRS}>[\\s\\S]*?</\\1\\s*>`,
+    `<(img|source|video|audio|iframe|track)(?=[\\s/>])${ATTRS}>`,
     `</?[a-zA-Z][^\\s/>]*${ATTRS}>`,
   ].join("|"),
   "gi",
@@ -94,15 +94,30 @@ const PARKED_SELECTOR = "[data-af-src], [data-af-srcset], [data-af-poster]";
 export const IFRAME_WAITING = "data-af-waiting";
 
 /**
- * Is `node` this host's to restore? Not when it sits in the host's own
- * placeholder or error UI, nor when a nested suspense still holds it for its
- * own gate.
+ * The suspense whose gate holds `node`. A host never parks its own placeholder
+ * or error UI, so media there was parked by the host around it: that one owns
+ * it, and shows it while the inner gate waits.
+ */
+const ownerOf = (node: Element): Element | null => {
+  let host = node.closest("af-suspense");
+  let ui = node.closest("[data-af-ui]");
+  while (host && ui && ui.closest("af-suspense") === host) {
+    const above = host.parentElement;
+    ui = above?.closest("[data-af-ui]") ?? null;
+    host = above?.closest("af-suspense") ?? null;
+  }
+  return host;
+};
+
+/**
+ * Is `node` this host's to restore? Yes when its gate is this one, or a nested
+ * one that has already opened; not when a nested gate still holds it.
  */
 const belongsTo = (node: Element, root: Element): boolean => {
-  const ui = node.closest("[data-af-ui]");
-  if (ui && root.contains(ui)) return false;
-  const host = node.closest("af-suspense");
-  return !host || host === root || !host.hasAttribute("data-af-parked");
+  const owner = ownerOf(node);
+  if (owner === root) return true;
+  if (!owner) return !node.closest("af-suspense");
+  return root.contains(owner) && !owner.hasAttribute("data-af-parked");
 };
 
 /**

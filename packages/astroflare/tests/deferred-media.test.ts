@@ -56,6 +56,19 @@ describe("parkMedia", () => {
     expect(parkMedia(html)).toBe(html);
   });
 
+  it("does not read custom elements named like raw-text tags as raw text", () => {
+    expect(
+      parkMedia(
+        `<title-card><img src="/a.jpg"></title-card><svg><title>Logo</title></svg>`,
+      ),
+    ).toBe(
+      `<title-card><img data-af-src="/a.jpg"></title-card><svg><title>Logo</title></svg>`,
+    );
+    expect(parkMedia(`<img-comparison src="/x.jpg"></img-comparison>`)).toBe(
+      `<img-comparison src="/x.jpg"></img-comparison>`,
+    );
+  });
+
   it("parks media after an inert block", () => {
     const html = parkMedia(
       `<script>'<img src="/x">'</script><img src="/y.jpg">`,
@@ -90,9 +103,27 @@ describe("restoreMedia", () => {
     expect(root.querySelector("[data-af-src], [data-af-srcset]")).toBeNull();
   });
 
-  it("leaves the component's own chrome alone", () => {
-    document.body.innerHTML = `<div><noscript data-af-ui></noscript><span data-af-ui><img data-af-src="/ui.png" alt=""></span></div>`;
-    expect(restoreMedia(document.body.firstElementChild!)).toBe(0);
+  it("restores a nested gate's placeholder with the gate around it", () => {
+    document.body.innerHTML =
+      `<af-suspense id="outer"><af-suspense id="inner" data-af-parked>` +
+      `<span data-af-ui><img id="blur" data-af-src="/blur.jpg" alt=""></span>` +
+      `<img id="main" data-af-src="/main.jpg" alt=""></af-suspense></af-suspense>`;
+    const inner = document.getElementById("inner")!;
+    expect(restoreMedia(document.getElementById("outer")!)).toBe(1);
+    expect(document.getElementById("blur")!.getAttribute("src")).toBe(
+      "/blur.jpg",
+    );
+    expect(document.getElementById("main")!.hasAttribute("src")).toBe(false);
+    inner.removeAttribute("data-af-parked");
+    expect(restoreMedia(inner)).toBe(1);
+    expect(document.getElementById("main")!.getAttribute("src")).toBe(
+      "/main.jpg",
+    );
+  });
+
+  it("leaves a host's own chrome to the host around it", () => {
+    document.body.innerHTML = `<af-suspense><span data-af-ui><img data-af-src="/ui.png" alt=""></span></af-suspense>`;
+    expect(restoreMedia(document.querySelector("af-suspense")!)).toBe(0);
   });
 
   it("restores a gate that itself sits in another host's chrome", () => {
